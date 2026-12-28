@@ -1,0 +1,368 @@
+apiVersion: v1
+data:
+  collectors.yaml: |
+    collector_name: mssql_default
+    metrics:
+      # ── Instance health ──────────────────────────────────────────────
+      - metric_name: mssql_up
+        type: gauge
+        help: "1 if SQL Server is up and responding, 0 otherwise."
+        values: [status]
+        query: "SELECT 1 AS status"
+
+      - metric_name: mssql_instance_uptime_seconds
+        type: gauge
+        help: "Seconds since SQL Server instance was last started."
+        values: [uptime_seconds]
+        query: |
+          SELECT DATEDIFF(SECOND, sqlserver_start_time, GETDATE()) AS uptime_seconds
+          FROM sys.dm_os_sys_info
+
+      # ── Connections ───────────────────────────────────────────────────
+      - metric_name: mssql_connections
+        type: gauge
+        help: "Number of sessions by status."
+        key_labels: [status]
+        values: [count]
+        query: |
+          SELECT status, COUNT(*) AS count
+          FROM sys.dm_exec_sessions
+          WHERE is_user_process = 1
+          GROUP BY status
+
+      - metric_name: mssql_user_connections
+        type: gauge
+        help: "Number of active user connections."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%General Statistics%'
+            AND counter_name = 'User Connections'
+
+      - metric_name: mssql_login_errors_total
+        type: counter
+        help: "Total number of failed login attempts."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%General Statistics%'
+            AND counter_name = 'Logins/sec'
+
+      # ── Performance counters ──────────────────────────────────────────
+      - metric_name: mssql_batch_requests_total
+        type: counter
+        help: "Total batch requests received."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%SQL Statistics%'
+            AND counter_name = 'Batch Requests/sec'
+
+      - metric_name: mssql_compilations_total
+        type: counter
+        help: "Total SQL compilations."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%SQL Statistics%'
+            AND counter_name = 'SQL Compilations/sec'
+
+      - metric_name: mssql_recompilations_total
+        type: counter
+        help: "Total SQL re-compilations."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%SQL Statistics%'
+            AND counter_name = 'SQL Re-Compilations/sec'
+
+      - metric_name: mssql_buffer_cache_hit_ratio
+        type: gauge
+        help: "Buffer cache hit ratio (percentage)."
+        values: [ratio]
+        query: |
+          SELECT
+            CAST(a.cntr_value AS FLOAT) / CAST(b.cntr_value AS FLOAT) * 100 AS ratio
+          FROM sys.dm_os_performance_counters a
+          JOIN sys.dm_os_performance_counters b
+            ON b.object_name LIKE '%Buffer Manager%'
+            AND b.counter_name = 'Buffer cache hit ratio base'
+          WHERE a.object_name LIKE '%Buffer Manager%'
+            AND a.counter_name = 'Buffer cache hit ratio'
+
+      - metric_name: mssql_page_life_expectancy_seconds
+        type: gauge
+        help: "Page life expectancy in seconds."
+        values: [seconds]
+        query: |
+          SELECT cntr_value AS seconds
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Buffer Manager%'
+            AND counter_name = 'Page life expectancy'
+
+      - metric_name: mssql_lazy_writes_total
+        type: counter
+        help: "Total lazy writes."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Buffer Manager%'
+            AND counter_name = 'Lazy writes/sec'
+
+      - metric_name: mssql_page_splits_total
+        type: counter
+        help: "Total page splits."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Access Methods%'
+            AND counter_name = 'Page Splits/sec'
+
+      - metric_name: mssql_checkpoint_pages_total
+        type: counter
+        help: "Total checkpoint pages flushed to disk."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Buffer Manager%'
+            AND counter_name = 'Checkpoint pages/sec'
+
+      - metric_name: mssql_lock_waits_total
+        type: counter
+        help: "Total lock waits."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Locks%'
+            AND counter_name = 'Lock Waits/sec'
+            AND instance_name = '_Total'
+
+      - metric_name: mssql_deadlocks_total
+        type: counter
+        help: "Total deadlocks."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Locks%'
+            AND counter_name = 'Number of Deadlocks/sec'
+            AND instance_name = '_Total'
+
+      - metric_name: mssql_transactions_total
+        type: counter
+        help: "Total transactions per database."
+        key_labels: [database]
+        values: [count]
+        query: |
+          SELECT
+            RTRIM(instance_name) AS [database],
+            cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Databases%'
+            AND counter_name = 'Transactions/sec'
+            AND instance_name NOT IN ('_Total', 'mssqlsystemresource')
+
+      - metric_name: mssql_memory_grants_pending
+        type: gauge
+        help: "Number of processes waiting for a memory grant."
+        values: [count]
+        query: |
+          SELECT cntr_value AS count
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Memory Manager%'
+            AND counter_name = 'Memory Grants Pending'
+
+      - metric_name: mssql_total_server_memory_bytes
+        type: gauge
+        help: "Total server memory consumed by SQL Server in bytes."
+        values: [bytes]
+        query: |
+          SELECT cntr_value * 1024 AS bytes
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Memory Manager%'
+            AND counter_name = 'Total Server Memory (KB)'
+
+      - metric_name: mssql_target_server_memory_bytes
+        type: gauge
+        help: "Target server memory for SQL Server in bytes."
+        values: [bytes]
+        query: |
+          SELECT cntr_value * 1024 AS bytes
+          FROM sys.dm_os_performance_counters
+          WHERE object_name LIKE '%Memory Manager%'
+            AND counter_name = 'Target Server Memory (KB)'
+
+      # ── Wait statistics ──────────────────────────────────────────────
+      - metric_name: mssql_wait_time_seconds
+        type: gauge
+        help: "Cumulative wait time by wait type in seconds (top 10)."
+        key_labels: [wait_type]
+        values: [wait_seconds]
+        query: |
+          SELECT TOP 10
+            wait_type,
+            CAST(wait_time_ms / 1000.0 AS DECIMAL(18,2)) AS wait_seconds
+          FROM sys.dm_os_wait_stats
+          WHERE wait_type NOT LIKE '%SLEEP%'
+            AND wait_type NOT LIKE '%IDLE%'
+            AND wait_type NOT LIKE '%BROKER%'
+            AND wait_type NOT IN (
+              'CLR_AUTO_EVENT', 'CLR_MANUAL_EVENT',
+              'REQUEST_FOR_DEADLOCK_SEARCH', 'SQLTRACE_INCREMENTAL_FLUSH_SLEEP',
+              'SQLTRACE_BUFFER_FLUSH', 'LAZYWRITER_SLEEP', 'XE_TIMER_EVENT',
+              'XE_DISPATCHER_WAIT', 'FT_IFTS_SCHEDULER_IDLE_WAIT',
+              'LOGMGR_QUEUE', 'CHECKPOINT_QUEUE', 'WAIT_XTP_OFFLINE_CKPT_NEW_LOG',
+              'HADR_FILESTREAM_IOMGR_IOCOMPLETION'
+            )
+          ORDER BY wait_time_ms DESC
+
+      # ── AG replica health ────────────────────────────────────────────
+      - metric_name: mssql_ag_replica_role
+        type: gauge
+        help: "AG replica role: 1=PRIMARY, 2=SECONDARY."
+        key_labels: [ag_name, replica_name]
+        values: [role]
+        query: |
+          SELECT
+            ag.name AS ag_name,
+            ar.replica_server_name AS replica_name,
+            ars.role AS role
+          FROM sys.dm_hadr_availability_replica_states ars
+          JOIN sys.availability_replicas ar ON ars.replica_id = ar.replica_id
+          JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
+
+      - metric_name: mssql_ag_replica_connected
+        type: gauge
+        help: "1 if the AG replica is connected, 0 otherwise."
+        key_labels: [ag_name, replica_name]
+        values: [connected]
+        query: |
+          SELECT
+            ag.name AS ag_name,
+            ar.replica_server_name AS replica_name,
+            CASE WHEN ars.connected_state = 1 THEN 1 ELSE 0 END AS connected
+          FROM sys.dm_hadr_availability_replica_states ars
+          JOIN sys.availability_replicas ar ON ars.replica_id = ar.replica_id
+          JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
+
+      - metric_name: mssql_ag_replica_sync_health
+        type: gauge
+        help: "AG sync health: 0=NOT_HEALTHY, 1=PARTIALLY_HEALTHY, 2=HEALTHY."
+        key_labels: [ag_name, replica_name]
+        values: [sync_health]
+        query: |
+          SELECT
+            ag.name AS ag_name,
+            ar.replica_server_name AS replica_name,
+            ars.synchronization_health AS sync_health
+          FROM sys.dm_hadr_availability_replica_states ars
+          JOIN sys.availability_replicas ar ON ars.replica_id = ar.replica_id
+          JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
+
+      - metric_name: mssql_ag_database_sync_state
+        type: gauge
+        help: "AG database synchronization state: 0=NOT_SYNCHRONIZING, 1=SYNCHRONIZING, 2=SYNCHRONIZED, 3=REVERTING, 4=INITIALIZING."
+        key_labels: [ag_name, database_name, replica_name]
+        values: [sync_state]
+        query: |
+          SELECT
+            ag.name AS ag_name,
+            DB_NAME(drs.database_id) AS database_name,
+            ar.replica_server_name AS replica_name,
+            drs.synchronization_state AS sync_state
+          FROM sys.dm_hadr_database_replica_states drs
+          JOIN sys.availability_replicas ar ON drs.replica_id = ar.replica_id
+          JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
+
+      - metric_name: mssql_ag_database_log_send_queue_size_bytes
+        type: gauge
+        help: "Log send queue size in bytes for AG databases."
+        key_labels: [ag_name, database_name, replica_name]
+        values: [queue_bytes]
+        query: |
+          SELECT
+            ag.name AS ag_name,
+            DB_NAME(drs.database_id) AS database_name,
+            ar.replica_server_name AS replica_name,
+            ISNULL(drs.log_send_queue_size, 0) * 1024 AS queue_bytes
+          FROM sys.dm_hadr_database_replica_states drs
+          JOIN sys.availability_replicas ar ON drs.replica_id = ar.replica_id
+          JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
+
+      # ── Database & IO ────────────────────────────────────────────────
+      - metric_name: mssql_database_size_bytes
+        type: gauge
+        help: "Database file size in bytes."
+        key_labels: [database, file_type]
+        values: [size_bytes]
+        query: |
+          SELECT
+            DB_NAME(database_id) AS [database],
+            CASE type WHEN 0 THEN 'data' WHEN 1 THEN 'log' ELSE 'other' END AS file_type,
+            SUM(CAST(size AS BIGINT) * 8192) AS size_bytes
+          FROM sys.master_files
+          WHERE database_id > 4
+          GROUP BY database_id, type
+
+      - metric_name: mssql_io_stall_seconds
+        type: gauge
+        help: "Total IO stall time in seconds by database and type."
+        key_labels: [database, operation]
+        values: [stall_seconds]
+        query: |
+          SELECT
+            DB_NAME(database_id) AS [database],
+            'read' AS operation,
+            CAST(SUM(io_stall_read_ms) / 1000.0 AS DECIMAL(18,2)) AS stall_seconds
+          FROM sys.dm_io_virtual_file_stats(NULL, NULL)
+          WHERE database_id > 4
+          GROUP BY database_id
+          UNION ALL
+          SELECT
+            DB_NAME(database_id) AS [database],
+            'write' AS operation,
+            CAST(SUM(io_stall_write_ms) / 1000.0 AS DECIMAL(18,2)) AS stall_seconds
+          FROM sys.dm_io_virtual_file_stats(NULL, NULL)
+          WHERE database_id > 4
+          GROUP BY database_id
+
+      - metric_name: mssql_io_reads_total
+        type: counter
+        help: "Total IO reads by database."
+        key_labels: [database]
+        values: [reads]
+        query: |
+          SELECT
+            DB_NAME(database_id) AS [database],
+            SUM(num_of_reads) AS reads
+          FROM sys.dm_io_virtual_file_stats(NULL, NULL)
+          WHERE database_id > 4
+          GROUP BY database_id
+
+      - metric_name: mssql_io_writes_total
+        type: counter
+        help: "Total IO writes by database."
+        key_labels: [database]
+        values: [writes]
+        query: |
+          SELECT
+            DB_NAME(database_id) AS [database],
+            SUM(num_of_writes) AS writes
+          FROM sys.dm_io_virtual_file_stats(NULL, NULL)
+          WHERE database_id > 4
+          GROUP BY database_id
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: mssql-operator
+    app.kubernetes.io/name: solanica-mssql
+  name: mssql-operator-solanica-default-monitoring

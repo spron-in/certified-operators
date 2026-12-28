@@ -1,0 +1,810 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  creationTimestamp: null
+  name: mssqlbackups.mssql.solanica.io
+spec:
+  group: mssql.solanica.io
+  names:
+    kind: MSSQLBackup
+    listKind: MSSQLBackupList
+    plural: mssqlbackups
+    singular: mssqlbackup
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - description: Target instance
+      jsonPath: .spec.instanceRef.name
+      name: Instance
+      type: string
+    - description: Backup type
+      jsonPath: .spec.type
+      name: Type
+      type: string
+    - description: Backup phase
+      jsonPath: .status.phase
+      name: Status
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    deprecated: true
+    deprecationWarning: mssql.solanica.io/v1alpha1 is deprecated; use mssql.solanica.io/v1beta1
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: MSSQLBackup is the Schema for one-shot SQL Server backups.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MSSQLBackupSpec defines a one-shot backup of one or more
+              databases.
+            properties:
+              agReplicaPreference:
+                default: preferred
+                description: |-
+                  AGReplicaPreference controls which replica runs the backup for an
+                  Availability Group target. Defaults to "preferred".
+                enum:
+                - preferred
+                - primary
+                type: string
+              databases:
+                description: Databases to back up. When empty, all online user databases
+                  are backed up.
+                items:
+                  type: string
+                type: array
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy says what happens to the backup files when this
+                  MSSQLBackup is deleted: Retain, the default, leaves them in the object
+                  store; Delete deletes them first. It is the one field that can change.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              engine:
+                description: |-
+                  Engine overrides the instance's default backup engine for this operation.
+                  Only "native" is currently supported.
+                enum:
+                - native
+                type: string
+              instanceRef:
+                description: InstanceRef selects the SQL Server instance or Availability
+                  Group to back up.
+                properties:
+                  kind:
+                    default: MSSQLInstance
+                    description: Kind of the target. Defaults to MSSQLInstance.
+                    enum:
+                    - MSSQLInstance
+                    - MSSQLAvailabilityGroup
+                    type: string
+                  name:
+                    description: Name of the target MSSQLInstance or MSSQLAvailabilityGroup.
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              options:
+                description: Options carries tunable BACKUP knobs (compression, copy-only,
+                  part size).
+                properties:
+                  compression:
+                    description: |-
+                      Compression enables backup compression. Defaults to true (recommended for
+                      object storage).
+                    type: boolean
+                  copyOnly:
+                    description: |-
+                      CopyOnly forces a copy-only backup that does not affect the backup chain.
+                      The operator already sets COPY_ONLY automatically for full backups taken
+                      on an AG secondary; set this to force it in other cases.
+                    type: boolean
+                  maxTransferSizeBytes:
+                    description: |-
+                      MaxTransferSizeBytes sets the transfer/part size (5–20 MiB). Requires
+                      compression. Leave unset to use the SQL Server default (10 MiB).
+                    format: int32
+                    maximum: 20971520
+                    minimum: 5242880
+                    type: integer
+                  stripes:
+                    description: |-
+                      Stripes is the number of files each database is backed up into. SQL
+                      Server limits a file to 10,000 parts of maxTransferSizeBytes. By default
+                      the operator chooses the number from the size of the database, one file
+                      for each 64 GiB of data.
+                    format: int32
+                    maximum: 64
+                    minimum: 1
+                    type: integer
+                type: object
+              target:
+                description: |-
+                  Target is the name of a backup destination declared under the target
+                  instance's spec.backup.targets.
+                minLength: 1
+                type: string
+              type:
+                default: full
+                description: Type selects a full, differential, or log backup. Defaults
+                  to full.
+                enum:
+                - full
+                - differential
+                - log
+                type: string
+            required:
+            - instanceRef
+            - target
+            type: object
+          status:
+            description: MSSQLBackupStatus defines the observed state of an MSSQLBackup.
+            properties:
+              completionTime:
+                description: CompletionTime is when the backup finished (successfully
+                  or not).
+                format: date-time
+                type: string
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the backup's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              databases:
+                description: Databases reports the per-database backup outcome.
+                items:
+                  description: DatabaseBackupStatus reports the outcome of backing
+                    up a single database.
+                  properties:
+                    backupFinishDate:
+                      description: |-
+                        BackupFinishDate is when SQL Server finished writing this backup set, used
+                        as a coarse ordering key when LSN metadata is unavailable.
+                      format: date-time
+                      type: string
+                    checkpointLSN:
+                      description: |-
+                        CheckpointLSN is the checkpoint LSN of a data backup; DatabaseBackupLSN is
+                        the LSN of the full backup this set chains onto. Together they link
+                        differentials and logs to their base full backup.
+                      type: string
+                    completionTime:
+                      description: CompletionTime is when this database's backup finished.
+                      format: date-time
+                      type: string
+                    databaseBackupLSN:
+                      type: string
+                    error:
+                      description: Error holds the failure message when this database's
+                        backup failed.
+                      type: string
+                    firstLSN:
+                      description: |-
+                        FirstLSN and LastLSN bound the log records contained in this backup set
+                        (from RESTORE HEADERONLY). They order and validate the restore chain for
+                        point-in-time recovery.
+                      type: string
+                    firstRecoveryForkID:
+                      description: |-
+                        FirstRecoveryForkID and RecoveryForkID identify the recovery fork the
+                        database was on at the start and at the end of this backup. Restoring a
+                        database in place to an earlier point starts a new fork at ForkPointLSN;
+                        the backups the old one took after that point can't be combined with
+                        later ones.
+                      type: string
+                    forkPointLSN:
+                      type: string
+                    lastLSN:
+                      type: string
+                    name:
+                      description: Name of the database.
+                      type: string
+                    recoveryForkID:
+                      type: string
+                    sizeBytes:
+                      description: |-
+                        SizeBytes is the size of the backup in the object store, after
+                        compression, as reported by SQL Server.
+                      format: int64
+                      type: integer
+                    skipped:
+                      description: |-
+                        Skipped says why a log backup left this database out: it uses the SIMPLE
+                        recovery model, or it needs a full backup first, which the operator then
+                        takes. The next log backup after that includes it.
+                      type: string
+                    startTime:
+                      description: StartTime is when this database's backup started.
+                      format: date-time
+                      type: string
+                    urls:
+                      description: URLs are the backup destination URLs written (more
+                        than one when striped).
+                      items:
+                        type: string
+                      type: array
+                  required:
+                  - name
+                  type: object
+                type: array
+              phase:
+                description: Phase is the high-level lifecycle phase of the backup.
+                enum:
+                - Pending
+                - Running
+                - Succeeded
+                - Failed
+                type: string
+              replica:
+                description: Replica is the pod that ran (or is running) the backup.
+                type: string
+              startTime:
+                description: StartTime is when the backup started.
+                format: date-time
+                type: string
+              target:
+                description: Target is where the backup was written, as the instance
+                  declared it then.
+                properties:
+                  caBundleSecret:
+                    description: |-
+                      CABundleSecret optionally names a Secret in the same namespace holding a
+                      CA bundle (key "ca.crt") used to trust the endpoint's TLS certificate.
+                      Required for self-signed S3 endpoints such as MinIO; not needed for public
+                      clouds. The CA is mounted into the SQL Server pod's trust store.
+                    type: string
+                  credentialSecret:
+                    description: |-
+                      CredentialSecret is the name of a Secret in the same namespace holding
+                      the object-storage credentials. For S3 it must contain the keys
+                      "accessKeyId" and "secretAccessKey".
+                    minLength: 1
+                    type: string
+                  s3:
+                    description: |-
+                      S3 configures an S3-compatible object storage destination. Required when
+                      type is "s3".
+                    properties:
+                      bucket:
+                        description: |-
+                          Bucket is the destination bucket. It must already exist; SQL Server does
+                          not create buckets.
+                        minLength: 1
+                        type: string
+                      endpoint:
+                        description: |-
+                          Endpoint is the S3 endpoint host[:port], e.g. "s3.us-west-2.amazonaws.com"
+                          or "minio.default.svc:9000". SQL Server always connects over HTTPS.
+                        minLength: 1
+                        type: string
+                      prefix:
+                        description: Prefix is an optional key prefix (folder) within
+                          the bucket.
+                        type: string
+                      region:
+                        default: us-east-1
+                        description: Region is the S3 region. Defaults to us-east-1.
+                        type: string
+                      urlStyle:
+                        default: virtualHost
+                        description: |-
+                          URLStyle controls how the bucket is addressed in the backup URL: as a
+                          subdomain of the endpoint (virtualHost) or as the first path segment
+                          (path). Defaults to virtualHost.
+                        enum:
+                        - virtualHost
+                        - path
+                        type: string
+                    required:
+                    - bucket
+                    - endpoint
+                    type: object
+                  type:
+                    default: s3
+                    description: Type selects the destination kind. Only "s3" is currently
+                      supported.
+                    enum:
+                    - s3
+                    type: string
+                required:
+                - credentialSecret
+                - type
+                type: object
+              unfinishedURLs:
+                description: |-
+                  UnfinishedURLs are files the backup started to write and didn't finish.
+                  Nothing can be restored from them.
+                items:
+                  type: string
+                type: array
+            type: object
+        type: object
+    served: true
+    storage: false
+    subresources:
+      status: {}
+  - additionalPrinterColumns:
+    - description: Target instance
+      jsonPath: .spec.instanceRef.name
+      name: Instance
+      type: string
+    - description: Backup type
+      jsonPath: .spec.type
+      name: Type
+      type: string
+    - description: Backup phase
+      jsonPath: .status.phase
+      name: Status
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1beta1
+    schema:
+      openAPIV3Schema:
+        description: MSSQLBackup is the Schema for one-shot SQL Server backups.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              MSSQLBackupSpec defines a one-shot backup of one or more databases. It is
+              immutable, except for deletionPolicy: create a new MSSQLBackup to take
+              another backup.
+            properties:
+              agReplicaPreference:
+                default: preferred
+                description: |-
+                  AGReplicaPreference controls which replica runs the backup for an
+                  Availability Group target. Defaults to "preferred".
+                enum:
+                - preferred
+                - primary
+                type: string
+              databases:
+                description: Databases to back up. When empty, all online user databases
+                  are backed up.
+                items:
+                  type: string
+                type: array
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy says what happens to the backup files when this
+                  MSSQLBackup is deleted: Retain, the default, leaves them in the object
+                  store; Delete deletes them first. It is the one field that can change.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              engine:
+                description: |-
+                  Engine overrides the instance's default backup engine for this operation.
+                  Only "native" is currently supported.
+                enum:
+                - native
+                type: string
+              instanceRef:
+                description: InstanceRef selects the SQL Server instance or Availability
+                  Group to back up.
+                properties:
+                  kind:
+                    default: MSSQLInstance
+                    description: Kind of the target. Defaults to MSSQLInstance.
+                    enum:
+                    - MSSQLInstance
+                    - MSSQLAvailabilityGroup
+                    type: string
+                  name:
+                    description: Name of the target MSSQLInstance or MSSQLAvailabilityGroup.
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              options:
+                description: Options carries tunable BACKUP knobs (compression, copy-only,
+                  part size).
+                properties:
+                  compression:
+                    description: |-
+                      Compression enables backup compression. Defaults to true (recommended for
+                      object storage).
+                    type: boolean
+                  copyOnly:
+                    description: |-
+                      CopyOnly forces a copy-only backup that does not affect the backup chain.
+                      The operator already sets COPY_ONLY automatically for full backups taken
+                      on an AG secondary; set this to force it in other cases.
+                    type: boolean
+                  maxTransferSizeBytes:
+                    description: |-
+                      MaxTransferSizeBytes sets the transfer/part size (5–20 MiB). Requires
+                      compression. Leave unset to use the SQL Server default (10 MiB).
+                    format: int32
+                    maximum: 20971520
+                    minimum: 5242880
+                    type: integer
+                  stripes:
+                    description: |-
+                      Stripes is the number of files each database is backed up into. SQL
+                      Server limits a file to 10,000 parts of maxTransferSizeBytes. By default
+                      the operator chooses the number from the size of the database, one file
+                      for each 64 GiB of data.
+                    format: int32
+                    maximum: 64
+                    minimum: 1
+                    type: integer
+                type: object
+              target:
+                description: |-
+                  Target is the name of a backup destination declared under the target
+                  instance's spec.backup.targets.
+                minLength: 1
+                type: string
+              type:
+                default: full
+                description: Type selects a full, differential, or log backup. Defaults
+                  to full.
+                enum:
+                - full
+                - differential
+                - log
+                type: string
+            required:
+            - instanceRef
+            - target
+            type: object
+            x-kubernetes-validations:
+            - message: spec is immutable, except for deletionPolicy; create a new
+                MSSQLBackup instead
+              rule: self.instanceRef == oldSelf.instanceRef && self.target == oldSelf.target
+                && has(self.databases) == has(oldSelf.databases) && (!has(self.databases)
+                || self.databases == oldSelf.databases) && has(self.engine) == has(oldSelf.engine)
+                && (!has(self.engine) || self.engine == oldSelf.engine) && has(self.agReplicaPreference)
+                == has(oldSelf.agReplicaPreference) && (!has(self.agReplicaPreference)
+                || self.agReplicaPreference == oldSelf.agReplicaPreference) && has(self.options)
+                == has(oldSelf.options) && (!has(self.options) || self.options ==
+                oldSelf.options) && has(self.type) == has(oldSelf.type) && (!has(self.type)
+                || self.type == oldSelf.type)
+          status:
+            description: MSSQLBackupStatus defines the observed state of an MSSQLBackup.
+            properties:
+              completionTime:
+                description: CompletionTime is when the backup finished (successfully
+                  or not).
+                format: date-time
+                type: string
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the backup's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              databases:
+                description: Databases reports the per-database backup outcome.
+                items:
+                  description: DatabaseBackupStatus reports the outcome of backing
+                    up a single database.
+                  properties:
+                    backupFinishDate:
+                      description: |-
+                        BackupFinishDate is when SQL Server finished writing this backup set, used
+                        as a coarse ordering key when LSN metadata is unavailable.
+                      format: date-time
+                      type: string
+                    checkpointLSN:
+                      description: |-
+                        CheckpointLSN is the checkpoint LSN of a data backup; DatabaseBackupLSN is
+                        the LSN of the full backup this set chains onto. Together they link
+                        differentials and logs to their base full backup.
+                      type: string
+                    completionTime:
+                      description: CompletionTime is when this database's backup finished.
+                      format: date-time
+                      type: string
+                    databaseBackupLSN:
+                      type: string
+                    error:
+                      description: Error holds the failure message when this database's
+                        backup failed.
+                      type: string
+                    firstLSN:
+                      description: |-
+                        FirstLSN and LastLSN bound the log records contained in this backup set
+                        (from RESTORE HEADERONLY). They order and validate the restore chain for
+                        point-in-time recovery.
+                      type: string
+                    firstRecoveryForkID:
+                      description: |-
+                        FirstRecoveryForkID and RecoveryForkID identify the recovery fork the
+                        database was on at the start and at the end of this backup. Restoring a
+                        database in place to an earlier point starts a new fork at ForkPointLSN;
+                        the backups the old one took after that point can't be combined with
+                        later ones.
+                      type: string
+                    forkPointLSN:
+                      type: string
+                    lastLSN:
+                      type: string
+                    name:
+                      description: Name of the database.
+                      type: string
+                    recoveryForkID:
+                      type: string
+                    sizeBytes:
+                      description: |-
+                        SizeBytes is the size of the backup in the object store, after
+                        compression, as reported by SQL Server.
+                      format: int64
+                      type: integer
+                    skipped:
+                      description: |-
+                        Skipped says why a log backup left this database out: it uses the SIMPLE
+                        recovery model, or it needs a full backup first, which the operator then
+                        takes. The next log backup after that includes it.
+                      type: string
+                    startTime:
+                      description: StartTime is when this database's backup started.
+                      format: date-time
+                      type: string
+                    urls:
+                      description: URLs are the backup destination URLs written (more
+                        than one when striped).
+                      items:
+                        type: string
+                      type: array
+                  required:
+                  - name
+                  type: object
+                type: array
+              phase:
+                description: Phase is the high-level lifecycle phase of the backup.
+                enum:
+                - Pending
+                - Running
+                - Succeeded
+                - Failed
+                type: string
+              replica:
+                description: Replica is the pod that ran (or is running) the backup.
+                type: string
+              startTime:
+                description: StartTime is when the backup started.
+                format: date-time
+                type: string
+              target:
+                description: Target is where the backup was written, as the instance
+                  declared it then.
+                properties:
+                  caBundleSecret:
+                    description: |-
+                      CABundleSecret optionally names a Secret in the same namespace holding a
+                      CA bundle (key "ca.crt") used to trust the endpoint's TLS certificate.
+                      Required for self-signed S3 endpoints such as MinIO; not needed for public
+                      clouds. The CA is mounted into the SQL Server pod's trust store.
+                    type: string
+                  credentialSecret:
+                    description: |-
+                      CredentialSecret is the name of a Secret in the same namespace holding
+                      the object-storage credentials. For S3 it must contain the keys
+                      "accessKeyId" and "secretAccessKey".
+                    minLength: 1
+                    type: string
+                  s3:
+                    description: |-
+                      S3 configures an S3-compatible object storage destination. Required when
+                      type is "s3".
+                    properties:
+                      bucket:
+                        description: |-
+                          Bucket is the destination bucket. It must already exist; SQL Server does
+                          not create buckets.
+                        minLength: 1
+                        type: string
+                      endpoint:
+                        description: |-
+                          Endpoint is the S3 endpoint host[:port], e.g. "s3.us-west-2.amazonaws.com"
+                          or "minio.default.svc:9000". SQL Server always connects over HTTPS.
+                        minLength: 1
+                        type: string
+                      prefix:
+                        description: Prefix is an optional key prefix (folder) within
+                          the bucket.
+                        type: string
+                      region:
+                        default: us-east-1
+                        description: Region is the S3 region. Defaults to us-east-1.
+                        type: string
+                      urlStyle:
+                        default: virtualHost
+                        description: |-
+                          URLStyle controls how the bucket is addressed in the backup URL: as a
+                          subdomain of the endpoint (virtualHost) or as the first path segment
+                          (path). Defaults to virtualHost.
+                        enum:
+                        - virtualHost
+                        - path
+                        type: string
+                    required:
+                    - bucket
+                    - endpoint
+                    type: object
+                  type:
+                    default: s3
+                    description: Type selects the destination kind. Only "s3" is currently
+                      supported.
+                    enum:
+                    - s3
+                    type: string
+                required:
+                - credentialSecret
+                - type
+                type: object
+              unfinishedURLs:
+                description: |-
+                  UnfinishedURLs are files the backup started to write and didn't finish.
+                  Nothing can be restored from them.
+                items:
+                  type: string
+                type: array
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: null
+  storedVersions: null

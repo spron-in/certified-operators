@@ -1,0 +1,652 @@
+apiVersion: operators.coreos.com/v1alpha1
+kind: ClusterServiceVersion
+metadata:
+  annotations:
+    alm-examples: |-
+      [
+        {
+          "apiVersion": "mssql.solanica.io/v1beta1",
+          "kind": "MSSQLAvailabilityGroup",
+          "metadata": {
+            "name": "mssql-ag"
+          },
+          "spec": {
+            "acceptEULA": true,
+            "availabilityGroup": {
+              "availabilityMode": "synchronous",
+              "name": "mssql-ag"
+            },
+            "saPasswordSecret": "mssql-secret",
+            "size": 3,
+            "storage": {
+              "size": "20Gi"
+            }
+          }
+        },
+        {
+          "apiVersion": "mssql.solanica.io/v1beta1",
+          "kind": "MSSQLBackup",
+          "metadata": {
+            "name": "mssql-backup"
+          },
+          "spec": {
+            "instanceRef": {
+              "kind": "MSSQLInstance",
+              "name": "mssql"
+            },
+            "target": "s3",
+            "type": "full"
+          }
+        },
+        {
+          "apiVersion": "mssql.solanica.io/v1beta1",
+          "kind": "MSSQLBackupSchedule",
+          "metadata": {
+            "name": "mssql-daily"
+          },
+          "spec": {
+            "full": {
+              "schedule": "0 1 * * *"
+            },
+            "instanceRef": {
+              "kind": "MSSQLInstance",
+              "name": "mssql"
+            },
+            "retention": {
+              "keepLast": 7
+            },
+            "target": "s3"
+          }
+        },
+        {
+          "apiVersion": "mssql.solanica.io/v1beta1",
+          "kind": "MSSQLInstance",
+          "metadata": {
+            "name": "mssql"
+          },
+          "spec": {
+            "acceptEULA": true,
+            "saPasswordSecret": "mssql-secret",
+            "size": 1,
+            "storage": {
+              "size": "20Gi"
+            }
+          }
+        },
+        {
+          "apiVersion": "mssql.solanica.io/v1beta1",
+          "kind": "MSSQLRestore",
+          "metadata": {
+            "name": "mssql-restore"
+          },
+          "spec": {
+            "instanceRef": {
+              "kind": "MSSQLInstance",
+              "name": "mssql"
+            },
+            "source": {
+              "backupRef": "mssql-backup"
+            },
+            "target": "s3"
+          }
+        }
+      ]
+    capabilities: Seamless Upgrades
+    categories: Database
+    createdAt: "2026-12-28T18:15:17Z"
+    description: Run Microsoft SQL Server instances and Always On availability groups
+    features.operators.openshift.io/disconnected: "true"
+    features.operators.openshift.io/fips-compliant: "false"
+    features.operators.openshift.io/proxy-aware: "false"
+    features.operators.openshift.io/tls-profiles: "false"
+    features.operators.openshift.io/token-auth-aws: "false"
+    features.operators.openshift.io/token-auth-azure: "false"
+    features.operators.openshift.io/token-auth-gcp: "false"
+    operatorframework.io/suggested-namespace: mssql-operator-system
+    operators.openshift.io/valid-subscription: '["Solanica subscription for production use, priced per SQL Server vCPU"]'
+    operators.operatorframework.io/builder: operator-sdk-v1.42.3
+    operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
+    support: Solanica
+    containerImage: registry.connect.redhat.com/solanica/mssql-operator@sha256:d4f20be07326708566e3a3569af4138762d403060a838866c66f7ab3153bebae
+  labels:
+    operatorframework.io/arch.amd64: supported
+    operatorframework.io/os.linux: supported
+  name: mssql-operator.v0.5.0
+  namespace: placeholder
+spec:
+  apiservicedefinitions: {}
+  customresourcedefinitions:
+    owned:
+      - description: Superseded by v1beta1.
+        displayName: SQL Server Availability Group (v1alpha1)
+        kind: MSSQLAvailabilityGroup
+        name: mssqlavailabilitygroups.mssql.solanica.io
+        version: v1alpha1
+      - description: An Always On availability group with automatic failover.
+        displayName: SQL Server Availability Group
+        kind: MSSQLAvailabilityGroup
+        name: mssqlavailabilitygroups.mssql.solanica.io
+        version: v1beta1
+      - description: Superseded by v1beta1.
+        displayName: SQL Server Backup (v1alpha1)
+        kind: MSSQLBackup
+        name: mssqlbackups.mssql.solanica.io
+        version: v1alpha1
+      - description: A one-off backup to S3-compatible storage.
+        displayName: SQL Server Backup
+        kind: MSSQLBackup
+        name: mssqlbackups.mssql.solanica.io
+        version: v1beta1
+      - description: Superseded by v1beta1.
+        displayName: SQL Server Backup Schedule (v1alpha1)
+        kind: MSSQLBackupSchedule
+        name: mssqlbackupschedules.mssql.solanica.io
+        version: v1alpha1
+      - description: Recurring full, differential and log backups.
+        displayName: SQL Server Backup Schedule
+        kind: MSSQLBackupSchedule
+        name: mssqlbackupschedules.mssql.solanica.io
+        version: v1beta1
+      - description: Superseded by v1beta1.
+        displayName: SQL Server Instance (v1alpha1)
+        kind: MSSQLInstance
+        name: mssqlinstances.mssql.solanica.io
+        version: v1alpha1
+      - description: A standalone SQL Server instance.
+        displayName: SQL Server Instance
+        kind: MSSQLInstance
+        name: mssqlinstances.mssql.solanica.io
+        version: v1beta1
+      - description: Superseded by v1beta1.
+        displayName: SQL Server Restore (v1alpha1)
+        kind: MSSQLRestore
+        name: mssqlrestores.mssql.solanica.io
+        version: v1alpha1
+      - description: Restores databases from a backup.
+        displayName: SQL Server Restore
+        kind: MSSQLRestore
+        name: mssqlrestores.mssql.solanica.io
+        version: v1beta1
+  description: |
+    Runs Microsoft SQL Server on OpenShift, under the `restricted-v2` security context constraint.
+
+    * **Standalone instances and Always On availability groups** with automatic failover
+    * **Backup and restore** to S3-compatible storage: on demand, on a schedule, and to a point in time
+    * **TLS** for client connections, on by default
+    * **Monitoring** through a Prometheus exporter sidecar
+    * **Pause and resume**, and new instances from volume snapshots
+
+    ## Before you start
+
+    Create a Secret with the `sa` password in the namespace of the instance:
+
+    ```
+    oc create secret generic mssql-secret --from-literal=MSSQL_SA_PASSWORD='<strong password>'
+    ```
+
+    Then create an `MSSQLInstance` that refers to it in `saPasswordSecret`.
+
+    ## Licensing
+
+    The operator is free for evaluation and non-production use. Production use requires a
+    Solanica subscription, priced by the number of vCPUs allocated to SQL Server. For a quote,
+    contact sales@solanica.io or see [solanica.io/pricing](https://solanica.io/pricing).
+
+    SQL Server is licensed separately by Microsoft. Setting `acceptEULA: true` accepts Microsoft's terms.
+    The default edition is Developer, which is not licensed for production use; set `edition` to
+    the one you have a license for.
+
+    This operator is a Solanica product. It is not affiliated with or endorsed by Microsoft.
+  displayName: Solanica Operator for Microsoft SQL Server
+  install:
+    spec:
+      clusterPermissions:
+        - rules:
+            - apiGroups:
+                - ""
+              resources:
+                - configmaps
+                - secrets
+                - services
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - ""
+              resources:
+                - events
+              verbs:
+                - create
+                - patch
+            - apiGroups:
+                - ""
+              resources:
+                - persistentvolumeclaims
+              verbs:
+                - create
+                - get
+                - list
+                - patch
+                - watch
+            - apiGroups:
+                - ""
+              resources:
+                - pods
+              verbs:
+                - delete
+                - get
+                - list
+                - patch
+                - watch
+            - apiGroups:
+                - ""
+              resources:
+                - serviceaccounts
+              verbs:
+                - create
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - apps
+              resources:
+                - statefulsets
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - coordination.k8s.io
+              resources:
+                - leases
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - update
+                - watch
+            - apiGroups:
+                - monitoring.coreos.com
+              resources:
+                - podmonitors
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - mssql.solanica.io
+              resources:
+                - mssqlavailabilitygroups
+                - mssqlbackups
+                - mssqlbackupschedules
+                - mssqlinstances
+                - mssqlrestores
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - mssql.solanica.io
+              resources:
+                - mssqlavailabilitygroups/finalizers
+                - mssqlbackups/finalizers
+                - mssqlbackupschedules/finalizers
+                - mssqlinstances/finalizers
+                - mssqlrestores/finalizers
+              verbs:
+                - update
+            - apiGroups:
+                - mssql.solanica.io
+              resources:
+                - mssqlavailabilitygroups/status
+                - mssqlbackups/status
+                - mssqlbackupschedules/status
+                - mssqlinstances/status
+                - mssqlrestores/status
+              verbs:
+                - get
+                - patch
+                - update
+            - apiGroups:
+                - networking.k8s.io
+              resources:
+                - networkpolicies
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - policy
+              resources:
+                - poddisruptionbudgets
+              verbs:
+                - create
+                - delete
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - rbac.authorization.k8s.io
+              resources:
+                - rolebindings
+                - roles
+              verbs:
+                - create
+                - get
+                - list
+                - patch
+                - update
+                - watch
+            - apiGroups:
+                - snapshot.storage.k8s.io
+              resources:
+                - volumesnapshots
+              verbs:
+                - get
+            - apiGroups:
+                - storage.k8s.io
+              resources:
+                - storageclasses
+              verbs:
+                - get
+            - apiGroups:
+                - storage.k8s.io
+              resources:
+                - volumeattachments
+              verbs:
+                - list
+            - apiGroups:
+                - authentication.k8s.io
+              resources:
+                - tokenreviews
+              verbs:
+                - create
+            - apiGroups:
+                - authorization.k8s.io
+              resources:
+                - subjectaccessreviews
+              verbs:
+                - create
+          serviceAccountName: mssql-operator-controller-manager
+      deployments:
+        - label:
+            app.kubernetes.io/managed-by: kustomize
+            app.kubernetes.io/name: mssql-operator
+            control-plane: controller-manager
+          name: mssql-operator-controller-manager
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: mssql-operator
+                control-plane: controller-manager
+            strategy: {}
+            template:
+              metadata:
+                annotations:
+                  kubectl.kubernetes.io/default-container: manager
+                labels:
+                  app.kubernetes.io/name: mssql-operator
+                  control-plane: controller-manager
+              spec:
+                containers:
+                  - args:
+                      - --metrics-bind-address=:8443
+                      - --leader-elect
+                      - --health-probe-bind-address=:8081
+                      - --webhook-cert-path=/tmp/k8s-webhook-server/serving-certs
+                    command:
+                      - /manager
+                    env:
+                      - name: POD_NAME
+                        valueFrom:
+                          fieldRef:
+                            fieldPath: metadata.name
+                      - name: POD_NAMESPACE
+                        valueFrom:
+                          fieldRef:
+                            fieldPath: metadata.namespace
+                      - name: DEFAULT_MONITORING_CM_NAME
+                        value: mssql-operator-solanica-default-monitoring
+                      - name: RELATED_IMAGE_MSSQL
+                        value: mcr.microsoft.com/mssql/rhel/server:2025-CU11-rhel-9.1@sha256:0f782901844e1b8356dfe4f497c2f7d265423cada8ed08d3a90f81372ef21510
+                      - name: RELATED_IMAGE_SQL_EXPORTER
+                        value: registry.connect.redhat.com/solanica/mssql-sql-exporter@sha256:e807d85d280054863c074a3345b8489e673363f5e2c4a7e1b55d4c507b8ed250
+                    image: registry.connect.redhat.com/solanica/mssql-operator@sha256:d4f20be07326708566e3a3569af4138762d403060a838866c66f7ab3153bebae
+                    imagePullPolicy: IfNotPresent
+                    livenessProbe:
+                      httpGet:
+                        path: /healthz
+                        port: 8081
+                      initialDelaySeconds: 15
+                      periodSeconds: 20
+                    name: manager
+                    ports:
+                      - containerPort: 9443
+                        name: webhook-server
+                        protocol: TCP
+                    readinessProbe:
+                      httpGet:
+                        path: /readyz
+                        port: 8081
+                      initialDelaySeconds: 5
+                      periodSeconds: 10
+                    resources:
+                      limits:
+                        cpu: 500m
+                        memory: 512Mi
+                      requests:
+                        cpu: 10m
+                        memory: 64Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                          - ALL
+                securityContext:
+                  runAsNonRoot: true
+                  seccompProfile:
+                    type: RuntimeDefault
+                serviceAccountName: mssql-operator-controller-manager
+                terminationGracePeriodSeconds: 10
+      permissions:
+        - rules:
+            - apiGroups:
+                - ""
+              resources:
+                - configmaps
+              verbs:
+                - get
+                - list
+                - watch
+                - create
+                - update
+                - patch
+                - delete
+            - apiGroups:
+                - coordination.k8s.io
+              resources:
+                - leases
+              verbs:
+                - get
+                - list
+                - watch
+                - create
+                - update
+                - patch
+                - delete
+            - apiGroups:
+                - ""
+              resources:
+                - events
+              verbs:
+                - create
+                - patch
+          serviceAccountName: mssql-operator-controller-manager
+    strategy: deployment
+  installModes:
+    - supported: false
+      type: OwnNamespace
+    - supported: false
+      type: SingleNamespace
+    - supported: false
+      type: MultiNamespace
+    - supported: true
+      type: AllNamespaces
+  keywords:
+    - database
+    - sql server
+    - mssql
+    - microsoft
+    - availability group
+  links:
+    - name: Solanica
+      url: https://solanica.io
+    - name: Documentation
+      url: https://solanica.io/docs/mssql-operator/overview
+  maintainers:
+    - email: support@solanica.io
+      name: Solanica Support
+  maturity: beta
+  minKubeVersion: 1.32.0
+  provider:
+    name: Solanica
+    url: https://solanica.io
+  relatedImages:
+    - name: mssql-operator
+      image: registry.connect.redhat.com/solanica/mssql-operator@sha256:d4f20be07326708566e3a3569af4138762d403060a838866c66f7ab3153bebae
+    - name: mssql
+      image: mcr.microsoft.com/mssql/rhel/server:2025-CU11-rhel-9.1@sha256:0f782901844e1b8356dfe4f497c2f7d265423cada8ed08d3a90f81372ef21510
+    - name: sql-exporter
+      image: registry.connect.redhat.com/solanica/mssql-sql-exporter@sha256:e807d85d280054863c074a3345b8489e673363f5e2c4a7e1b55d4c507b8ed250
+  version: 0.5.0
+  webhookdefinitions:
+    - admissionReviewVersions:
+        - v1
+      containerPort: 443
+      deploymentName: mssql-operator-controller-manager
+      failurePolicy: Fail
+      generateName: vmssqlavailabilitygroup-v1alpha1.kb.io
+      rules:
+        - apiGroups:
+            - mssql.solanica.io
+          apiVersions:
+            - v1beta1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - mssqlavailabilitygroups
+      sideEffects: None
+      targetPort: 9443
+      type: ValidatingAdmissionWebhook
+      webhookPath: /validate-mssql-solanica-io-v1beta1-mssqlavailabilitygroup
+    - admissionReviewVersions:
+        - v1
+      containerPort: 443
+      deploymentName: mssql-operator-controller-manager
+      failurePolicy: Fail
+      generateName: vmssqlbackup-v1alpha1.kb.io
+      rules:
+        - apiGroups:
+            - mssql.solanica.io
+          apiVersions:
+            - v1beta1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - mssqlbackups
+      sideEffects: None
+      targetPort: 9443
+      type: ValidatingAdmissionWebhook
+      webhookPath: /validate-mssql-solanica-io-v1beta1-mssqlbackup
+    - admissionReviewVersions:
+        - v1
+      containerPort: 443
+      deploymentName: mssql-operator-controller-manager
+      failurePolicy: Fail
+      generateName: vmssqlbackupschedule-v1alpha1.kb.io
+      rules:
+        - apiGroups:
+            - mssql.solanica.io
+          apiVersions:
+            - v1beta1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - mssqlbackupschedules
+      sideEffects: None
+      targetPort: 9443
+      type: ValidatingAdmissionWebhook
+      webhookPath: /validate-mssql-solanica-io-v1beta1-mssqlbackupschedule
+    - admissionReviewVersions:
+        - v1
+      containerPort: 443
+      deploymentName: mssql-operator-controller-manager
+      failurePolicy: Fail
+      generateName: vmssqlinstance-v1alpha1.kb.io
+      rules:
+        - apiGroups:
+            - mssql.solanica.io
+          apiVersions:
+            - v1beta1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - mssqlinstances
+      sideEffects: None
+      targetPort: 9443
+      type: ValidatingAdmissionWebhook
+      webhookPath: /validate-mssql-solanica-io-v1beta1-mssqlinstance
+    - admissionReviewVersions:
+        - v1
+      containerPort: 443
+      deploymentName: mssql-operator-controller-manager
+      failurePolicy: Fail
+      generateName: vmssqlrestore-v1alpha1.kb.io
+      rules:
+        - apiGroups:
+            - mssql.solanica.io
+          apiVersions:
+            - v1beta1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - mssqlrestores
+      sideEffects: None
+      targetPort: 9443
+      type: ValidatingAdmissionWebhook
+      webhookPath: /validate-mssql-solanica-io-v1beta1-mssqlrestore
+  icon:
+    - base64data: PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+IDxzdmcgeG1sbnM6aW5rc2NhcGU9Imh0dHA6Ly93d3cuaW5rc2NhcGUub3JnL25hbWVzcGFjZXMvaW5rc2NhcGUiIHhtbG5zOnNvZGlwb2RpPSJodHRwOi8vc29kaXBvZGkuc291cmNlZm9yZ2UubmV0L0RURC9zb2RpcG9kaS0wLmR0ZCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczpzdmc9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB3aWR0aD0iMTczLjI4MzE5bW0iIGhlaWdodD0iNTUuNzU2NDMybW0iIHZpZXdCb3g9IjAgMCAxNzMuMjgzMTkgNTUuNzU2NDMyIiB2ZXJzaW9uPSIxLjEiIGlkPSJzdmcxIiBpbmtzY2FwZTp2ZXJzaW9uPSIxLjQgKGU3YzNmZWIxLCAyMDI0LTEwLTA5KSIgc29kaXBvZGk6ZG9jbmFtZT0iY29sb3JlZC1ob3Jpem9udGFsLnN2ZyIgaW5rc2NhcGU6ZXhwb3J0LWZpbGVuYW1lPSJjb2xvcmVkLWhvcml6b250YWwucG5nIiBpbmtzY2FwZTpleHBvcnQteGRwaT0iMTUwLjA5ODgiIGlua3NjYXBlOmV4cG9ydC15ZHBpPSIxNTAuMDk4OCI+PGRlZnMgaWQ9ImRlZnMxIj48Y2xpcFBhdGggaWQ9ImNsaXBQYXRoMyI+PHJlY3Qgc3R5bGU9ImZpbGw6bm9uZTtzdHJva2U6IzAwMDAwMDtzdHJva2Utd2lkdGg6Mi4wNDY7c3Ryb2tlLW9wYWNpdHk6MSIgaWQ9InJlY3Q0IiB3aWR0aD0iMzIuNjg2MDUiIGhlaWdodD0iNjQuMjcwMzI1IiB4PSIzMS45NTE1MzQiIHk9IjY5LjQxMTk0MiI+PC9yZWN0PjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJjbGlwUGF0aDMtNCI+PHJlY3Qgc3R5bGU9ImZpbGw6bm9uZTtzdHJva2U6IzAwMDAwMDtzdHJva2Utd2lkdGg6Mi4wNDY7c3Ryb2tlLW9wYWNpdHk6MSIgaWQ9InJlY3Q0LTkiIHdpZHRoPSIzMi42ODYwNSIgaGVpZ2h0PSI2NC4yNzAzMjUiIHg9IjMxLjk1MTUzNCIgeT0iNjkuNDExOTQyIj48L3JlY3Q+PC9jbGlwUGF0aD48L2RlZnM+PGcgaW5rc2NhcGU6bGFiZWw9IkxheWVyIDEiIGlua3NjYXBlOmdyb3VwbW9kZT0ibGF5ZXIiIGlkPSJsYXllcjEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yNi43MzIyOCwtNTQuMTQxMzUxKSI+PHJlY3Qgc3R5bGU9ImZpbGw6bm9uZTtzdHJva2U6Izc3OTBkZTtzdHJva2Utd2lkdGg6NTtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MSIgaWQ9InJlY3QyIiB3aWR0aD0iNTAuMzE0NDg0IiBoZWlnaHQ9IjQ4Ljg0NTQ0OCIgeD0iMzkuNjYzOTcxIiB5PSI3Ny40OTE2NTMiIGNsaXAtcGF0aD0idXJsKCNjbGlwUGF0aDMpIiB0cmFuc2Zvcm09Im1hdHJpeCgwLjc1ODczODc0LDAsMCwwLjc1ODczODc0LDguMTQ0MzkzOCw3LjY1NTQ4ODkpIj48L3JlY3Q+PHJlY3Qgc3R5bGU9ImZpbGw6bm9uZTtzdHJva2U6Izc3OTBkZTtzdHJva2Utd2lkdGg6NTtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MSIgaWQ9InJlY3QyLTciIHdpZHRoPSI1MC4zMTQ0ODQiIGhlaWdodD0iNDguODQ1NDQ4IiB4PSIzOS42NjM5NzEiIHk9Ijc3LjQ5MTY1MyIgY2xpcC1wYXRoPSJ1cmwoI2NsaXBQYXRoMy00KSIgdHJhbnNmb3JtPSJtYXRyaXgoLTAuNzU4NzM4NzQsMCwwLDAuNzU4NzM4NzQsMTA1LjM0OTE4LDIuNzA0OTcyNykiPjwvcmVjdD48cGF0aCBzdHlsZT0iZmlsbDpub25lO2ZpbGwtb3BhY2l0eToxO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDozLjM0NzU4O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIiBpZD0icGF0aDciIGQ9Im0gNTguMzc0ODEyLDY0LjU5NDYyMiBjIDAuMDU3MSwtMC4wNDExIDAuMTAwOTEsLTAuMTI0ODk1IDAuMTcxMjMsLTAuMTIzMzE2IDAuMDYxMiwwLjAwMTQgMC4wOTQ2LDAuMDc5OCAwLjEyOTQ4LDAuMTMwMDY3IDAuMDQwMiwwLjA1NzkzIDAuMDYwMiwwLjEyNzU3NiAwLjA5MjcsMC4xOTAxNCAwLjAxODEsMC4wMzQ3OSAwLjA0OCwwLjA2NDExIDAuMDU5LDAuMTAxNzM5IDAuMDE4MSwwLjA2MTg2IDAuMDE0OCwwLjEyODE1MSAwLjAyNjcsMC4xOTE0NzkgMC4wMTYyLDAuMDg1NjYgMC4wMzgzLDAuMTcwMDg2IDAuMDU3NSwwLjI1NTEzIDAuMDA2LDAuMDg3MzQgMC4wMTEyLDAuMTc0NjggMC4wMTY3LDAuMjYyMDIgMC4wMTUxLDAuMDkzMzYgMC4wMzY4LDAuMTg1ODczIDAuMDQ1MiwwLjI4MDA2OSAwLjAwOCwwLjA5MDQzIC0wLjAwMiwwLjE4MTc0NCAwLjAwNCwwLjI3MjMyNiAwLjAwNiwwLjA5MzI2IDAuMDI4NywwLjE4NTA4MSAwLjAzMzIsMC4yNzg0NDQgMC4wMDQsMC4wODk3NCAtMC4wMTkxLDAuMTgwNDYxIC0wLjAwNywwLjI2OTQ0OSAwLjAyMDMsMC4xNDU1NTEgMC4wNjkyLDAuMjg1NjM1IDAuMTAzODYsMC40Mjg0NTEgMC4yMjQ3MSwwLjgwMDkxMSAwLjQzMzAyLDEuNDY0MyAxLjA1MjUzLDIuMDYxNjIzIDAuMzI2MzUsMC4zMTQ2NzQgMC43NzI0NCwwLjU3NjMyNyAxLjE0OSwwLjgxOTU5NyAwLjU1MDAyLDAuMjY5NjU4IDAuOTk2MywwLjY1ODU5MyAxLjQwNTQyLDEuMTA1NjUyIDAuMTExMTYsMC4xMjE0NzggMC40MDkyMSwwLjQ1ODk1NSAwLjQ5ODE4LDAuNjIyOTA4IDAuMDQyOCwwLjA3ODk0IDAuMDU3NCwwLjE3MDE5MiAwLjA4NjIsMC4yNTUyODcgMC4xMDM4LDAuMDIwMTIgLTAuMDU2NSwwLjcwMjUxIC0wLjIwNjQ2LDAuNTUxNTU0IC0wLjAyOTIsLTAuMDI5NDEgLTAuMDM2MiwtMC4wNzQ2IC0wLjA1NDMsLTAuMTExOTA2IC0wLjA2OTIsLTAuMjg4NDc4IC0wLjAyODQsLTAuOTg3Mjg1IDAuMTkwMzEsLTEuMTcwMjA3IDAuMDUwMywtMC4wNDIxMyAwLjEyNjE0LC0wLjAzNjQ4IDAuMTg5MjEsLTAuMDU0NzIgMC40MzIxMiwwLjMzMjI4NSAtMC4wMjU3LC0wLjA3NzIgMC4yOTIwNiwwLjQzNzkyNCAwLjEwNDM5LDAuMTY5MjQ4IDAuMzQyNTIsMC4yNzE0MDggMC4zNjkzOCwwLjQ2ODQzNyAwLjAyNTEsMC4xODQxNDYgLTAuMTI5MzcsMC4zNTMwNzcgLTAuMjM2NjcsMC41MDQ4MjEgLTAuMTc0MDgsMC4yNDYxNzcgLTAuODE3NTQsMC44MTY5MjEgLTEuMDI0MTEsMS4wMDc0NjQgLTAuMzgxNjcsMC4zNDM3MTggLTAuNjM2NDcsMC44MDc0OTYgLTEuMDA5NCwxLjE1ODYyOSAtMC4yMjI4LDAuMjA5Nzg2IC0wLjQ3Njk1LDAuMzgzODQ1IC0wLjcyMzA4LDAuNTY1NzA5IC0wLjc5OTE1LDAuNTkwNTA2IC0xLjY0OTAzLDEuMDc2MTUyIC0yLjUxMzM1LDEuNTYyNDQ2IC0wLjI5NDI1LDAuMTU1MTc2IC0wLjU4ODE1LDAuMzExMDM1IC0wLjg4Mjc3LDAuNDY1NTIzIC0wLjYzNDI0LDAuMzMyNTczIC0xLjA4MDY2LDAuNTc3MDA0IC0xLjczOTI4LDAuODYwMDYzIC0wLjg2MTczLDAuMzcwMzUxIC0xLjc0ODIsMC42NTQ5NDIgLTIuNjQ3MzUsMC45MTYwODcgLTAuNjQ1MDEsMC4yMjIxMTMgLTEuMjk5MjksMC40MTU1MTggLTEuOTU1NjksMC42MDA2NDEgLTAuMTUyNDIsMC4wNDI5OSAtMC4zMDI4NCwwLjA5NDM5IC0wLjQ1Nzg0LDAuMTI2OTA4IC0xLjUyOTM5LDAuMzIwODY5IDAuNTM3ODgsLTAuMTgzMzk3IC0wLjc5ODM1LDAuMTUxNTAzIC0wLjQxMzYzLDAuMDI2ODcgLTAuMjA5MjYsMC4wMTc2OCAtMC42MTMwOSwwLjAyODIxIDAsMCAzMi4wMzY4NywzLjU5OTkyMyAzMi4wMzY4NywzLjU5OTkyMyB2IDAgYyAtMC4wNCwtMC4xNzQ2NjYgLTAuMDM1NCwtMC4wODE4NyAtMC4wMDIsLTAuMjc4NzMgMC4wMjg4LC0wLjEwOTU1NiAwLjAzNTYsLTAuMjI0NDM4IDAuMDY4MywtMC4zMzI4OCAwLjAyMTIsLTAuMDcwMjggMC4wNjI3LC0wLjEzMjk2NCAwLjA4OCwtMC4yMDE5MDggMC4wOTA3LC0wLjI0ODA1NCAwLjEyMTYxLC0wLjUxMzA2IDAuMjIxMDksLTAuNzU4NTAzIDAuMDQsLTAuMTE2MzE5IDAuMDY1LC0wLjIzODkyIDAuMTE5OTQsLTAuMzQ4OTYgMC40NzEzMSwtMC45NDM3NCAxLjUyODkyLC0xLjYxMjM4NyAyLjI4MzIyLC0yLjMwNjczMiAwLjcwOTA2LC0wLjU4MDcxNCAxLjQwOTc5LC0xLjE2ODg0OCAyLjE1MTY0LC0xLjcwODAxNSAwLjI3NzM2LC0wLjIwMTU4MiAwLjU1MDU2LC0wLjQxMDE2OSAwLjg0MTYzLC0wLjU5MTM5NiAwLjMyNjcsLTAuMjAzNDA4IDAuNjczODgsLTAuMzcxOTM3IDEuMDA5MTIsLTAuNTYwOTE1IDAuMzEyODQsLTAuMTc2MzQzIDAuNjIzNCwtMC4zNTY2ODMgMC45MzUxLC0wLjUzNTAyNCAwLjgwMDUxLC0wLjUzODk0NCAxLjY0MDA5LC0xLjE4ODg2NSAyLjU0NDQxLC0xLjU0MTE3MSAwLjQ1OTM0LC0wLjE3ODk1MyAwLjk1MDEsLTAuMjY2NjAyIDEuNDEzOTYsLTAuNDMzNTAzIDAuNDYyNDUsLTAuMTY2Mzk3IDEuMDU5ODUsLTAuNTAzMzk1IDEuNDk1NjMsLTAuNzM1NTA0IDAuMTcxNTgsLTAuMTUzMTYzIDAuMzY3OTQsLTAuMjgyNDM3IDAuNTE0NzQsLTAuNDU5NDkyIDAuMzY3NDYsLTAuNDQzMTgxIDAuNDg2MywtMS4wNzI2MSAwLjQ2NTk3LC0xLjYzMzQyMSAtMC4wMDgsLTAuMjI3NjkzIC0wLjEwNzA5LC0wLjQ3NDcxOCAtMC4xNzY0NiwtMC42ODU3NTUgLTAuMDYxMiwtMC4xMDMwOTYgLTAuMTA3NSwtMC4yMTY1NjMgLTAuMTgzNDYsLTAuMzA5Mjg1IC0wLjIyMDg0LC0wLjI2OTU0NCAtMC4yOTkxMSwtMC4yMzYyNzUgLTAuNjA1MDEsLTAuMzg4NDEzIC0wLjQ0NzI3LC0wLjIyMjQ2MiAtMC44NzkyNSwtMC40Nzk1MzYgLTEuMzU5OTIsLTAuNjI5OTI3IC0wLjU0MTE3LC0wLjIyNjg4MyAtMS4wNjk3MSwtMC40NzE5MTUgLTEuNTgzNDQsLTAuNzU2OTAzIC0wLjI0NjcxLC0wLjEzNjg2NCAtMC42Nzc1MywtMC4zODE2NDQgLTAuODgxMDQsLTAuNTk1Njc0IC0wLjA4NjgsLTAuMDkxMzIgLTAuMTM0MTUsLTAuMjEzMzQ4IC0wLjIwMTIyLC0wLjMyMDAyMSAtMC4wNDAxLC0wLjA4ODE1IC0wLjA4MDIsLTAuMTc2MyAtMC4xMjAzMywtMC4yNjQ0NDkgLTAuMDE5NCwtMC4wNjAwOCAtMC4wMzMxLC0wLjEyMjMzNyAtMC4wNTgyLC0wLjE4MDI1NyAtMC4wMDMsLTAuMDA4MyAtMC4xMTI0NywtMC4xNTg2NTEgLTAuMTEzOTUsLTAuMTYwMDMxIC0wLjAxMzksLTAuMDEyOTIgLTAuMDQ0MywtMC4wMDQ2IC0wLjA1MjUsLTAuMDIxNyAtMC4wMDYsLTAuMDEzMTEgMC4wMTY2LC0wLjAyMzg5IDAuMDI0OCwtMC4wMzU4MyAwLjExOTcxLC0wLjIxNDMzNCAwLjAyNTMsLTAuMDA0NiAwLjA2NzcsLTAuMzQzMjAxIDAuMDA5LC0wLjA3NTY0IDAuMDM3NCwtMC4xNDc5MjMgMC4wNTE0LC0wLjIyMjg0MiAwLjAxMjksLTAuMDY4ODEgMC4wMTExLC0wLjE0MDQ1MSAwLjAyOTcsLTAuMjA3OTYxIDAuMDM1LC0wLjEyNzEyNyAwLjEyMDY2LC0wLjIzNjc4MiAwLjE0MjA3LC0wLjM2OTE3NyAwLjAzNzIsLTAuMDU0NzIgMC4wNzksLTAuMTA2NTczIDAuMTExNTksLTAuMTY0MTY0IDAuMDM5NywtMC4wNzAxNCAwLjE3MDcxLC0wLjM4NzU4NCAwLjIwMDYsLTAuNDMzMDM3IDAuMDk4NiwtMC4xNDk5NjIgMC4xNzQyMSwtMC4xMDUwNDYgMC4yOTA5MiwtMC4yNDYzMzUgMC4wNzc3LC0wLjA5NDAyIDAuMTMwNjEsLTAuMjA1OTc0IDAuMTk1OTEsLTAuMzA4OTYxIHoiPjwvcGF0aD48cGF0aCBzdHlsZT0iZmlsbDpub25lO2ZpbGwtb3BhY2l0eToxO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDozLjM0NzU4O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIiBpZD0icGF0aDgiIGQ9Im0gNDQuNTk3OTEyLDYwLjY0NTg0MyBjIDAuMDM1NSwwLjAxNzM0IDAuMDkxNiwwLjAxNTQ1IDAuMTA2NTMsMC4wNTIwNiAwLjAzNzgsMC4wOTI5OCAwLjAyMzksMC4xOTkzMDcgMC4wMzYyLDAuMjk4OTMxIDAuMDA5LDAuMDc2MDYgMC4wMjU1LDAuMTUxNTM1IDAuMDI4NSwwLjIyODEwMyAwLjAwNCwwLjEwMTI4NyAtMC4wMTI3LDAuMjAyNzU3IC0wLjAwOCwwLjMwMzk5OSAwLjAzNTMsMC43MTM4MjkgMC4wNTYxLC0wLjE4NTI3NSAwLjAyMzMsMC41ODE3NjcgLTAuMDI4NCwwLjMwNDkzMSAtMC4wNzI4LDAuNjA3OTg0IC0wLjEwNzA3LDAuOTEyMjUxIC0wLjAxMDUsMC4wOTI5NSAtMC4wMzcyLDAuMTg1ODY3IC0wLjAyOTMsMC4yNzkwNjIgMC4wNjI4LDAuNzM3ODIxIDAuMTIyODQsLTAuMTA4OTY2IDAuMDQ5NSwwLjU2NTA0NCAtMC4wMjYxLDAuNTM2ODIyIC0wLjExMjQ0LDAuODc5NjE3IDAuMTY2OCwxLjM5NzcyMiAwLjI1MTQ2LDAuNDY2NTc0IDAuNjQ0OTYsMC44NDE0MzIgMS4wODAwNywxLjEzMzAzOCAwLjIzNTcsMC4xNTc5NjggMC40OTg0MiwwLjI3MTMwNiAwLjc0NzY0LDAuNDA2OTU4IDEuMjU1NiwwLjYzNDU2OSAyLjY1NTI3LDAuNzg4Mzk2IDQuMDEzMzgsMS4wNjM4NjMgMS4wODY4OCwwLjIyMDQ1MiAwLjk0ODIxLDAuMjAzNTgzIDEuOTIwMTcsMC41MTk4NTcgMC41NDY0NCwwLjE4OTAwOSAxLjA1NTY5LDAuNDYxMzkxIDEuNTA0MjQsMC44MjY5NjEgMC4xNzI3MSwwLjE0MDc1OCAwLjMyOTA5LDAuMjc4MjE3IDAuNDExNjUsMC40OTAzNDMgMC4wMjQ4LDAuMDYzNjggMC4wMTksMC4xMzUzMzYgMC4wMjg1LDAuMjAzMDA0IC0xLjhlLTQsMC4wNDIxMSAwLjAxNDcsMC4wODcxNCAtNy40ZS00LDAuMTI2MzQ2IC0wLjAzMjEsMC4wODE4OSAtMC4xMDA5NCwwLjEwMjU1OCAtMC4xNTQwNCwwLjAzMTYxIC0wLjAxMSwtMC4wMTQ2NyAtMC4wMDQsLTAuMDM3NjMgMC4wMDMsLTAuMDU0ODYgMC4xMTIyLC0wLjMxMTkwMSAwLjA5NTIsLTAuMjM5MjMgMC4zMzE1LC0wLjUwMjg5IDAuMTcxODksLTAuMDEyNTQgMC4zNTI5NiwtMC4wOTQ0NSAwLjUxNTY3LC0wLjAzNzY0IDAuMTUwNjYsMC4wNTI2IDAuMjUyODIsMC4yMDMyMTMgMC4zNDA0NiwwLjMzNjU3MiAwLjI2NjcxLDAuNDA1ODMzIDAuMjc3NDEsMC42OTczMDMgMC4yODEwNiwxLjE3Mjc5OSAwLjAwNiwwLjcyNzQ2OSAtMC4wNTIsMC44MjkyNyAtMC4xODkzMywxLjU2NDgwNCAtMC4xNjAwMiwwLjI4MTkyNyAtMC4yOTIzMiwwLjU4MTUwOCAtMC40ODAwNywwLjg0NTc4MSAtMC4yMDcyNywwLjI5MTc0NiAtMC40NTkyLDAuNTQ5Mjc1IC0wLjY5OTQ2LDAuODE0NTE1IC0wLjU1MjU0LDAuNjEwMDA5IC0wLjk1NDYzLDEuMDIyNDE2IC0xLjYwOTc1LDEuNTI2MjY4IC0wLjcyMzY1LDAuNTU2NTU3IC0xLjE3NDUyLDAuNzkwMzU4IC0xLjk1NTQzLDEuMjUwNTExIC0wLjgyMzYyLDAuNDY5MDM2IC0xLjY3MzIxLDAuOTAxNzE5IC0yLjU0NTM1LDEuMjc0MzYyIC0wLjIyNzEzLDAuMDk3MDQgLTAuNDYzMjMsMC4xNzE5NzcgLTAuNjkwODgsMC4yNjc3ODggLTEuNTQxNCwwLjY0ODc0NSAwLjI2Njg0LC0wLjA1OTI3IC0xLjA0MzU0LDAuNDQ1NDgzIC0wLjE3ODQsMC4xMDMyMjUgLTAuNDcwMDIsMC4yODk4MTQgLTAuNjgxODQsMC4zNTM2NjcgLTAuMTAwNiwwLjAzMDMzIC0wLjIwODMzLDAuMDI4ODYgLTAuMzExMTksMC4wNTAzNSAtMC4wODc2LDAuMDE4MyAtMC4xNzA0OCwwLjA1OTQgLTAuMjU5NDYsMC4wNjg4NCAtMC40NTkxLDAuMDQ4NzMgLTAuMDI0LC0wLjEyNzI4NSAtMC40NjQ0NywwLjEwMDk0IC0wLjI3MjM5LDAuMTEzMTA5IC0wLjEzNzQzLDAuMTE3NDk5IC0wLjM1ODMsMC4wMjY5NSAtMC4wNDU0LC0wLjAxODYzIC0wLjExNjEsLTAuMDA4NyAtMC4xMzc1MSwtMC4wNTI4OSAtMC4wNjM0LC0wLjEzMDkxNCAtMC4wNjMsLTAuMjg0MDI4IC0wLjA5NDUsLTAuNDI2MDQ0IDAsMCAzMi43OTI0MSw0LjI0MDExOCAzMi43OTI0MSw0LjI0MDExOCB2IDAgYyAzLjVlLTQsLTAuMTUxMzY0IDguN2UtNCwtMC4zMDI3MjcgMC4wMDEsLTAuNDU0MDkxIC0wLjAwNCwtMC4wNDMxIC0wLjAxMTksLTAuMDg2MDIgLTAuMDEyLC0wLjEyOTMxMyAtN2UtNSwtMC4wNTYwNyAwLjAxODQsLTAuMTEyMTM1IDAuMDExNiwtMC4xNjc3OSAtMC4wMDIsLTAuMDIwNTcgLTAuMDI1MywtMC4wMzI4MyAtMC4wMzc5LC0wLjA0OTI0IDAuMDA2LC0wLjE1NDc1MiAwLjA1NzIsLTAuMjk0Mjg0IDAuMDgyNiwtMC40NDQ4MDIgMC4wMTM0LC0wLjA3OTggMC4wMTAxLC0wLjE2MjA4OCAwLjAyNjUsLTAuMjQxMzI4IDAuMTgwMDUsLTAuODY4MDY5IC0wLjAxNjYsMC4zMzE0MzkgMC4wOTk4LC0wLjQxNTI3MyAwLjAwMiwtMC4wOTMzMyAwLjAxMDMsLTAuMTg2NzExIDAuMDA2LC0wLjI3OTk4MiAtMC4wMTUyLC0wLjM2NDE2OCAtMC4xMDQ4NywtMC43MjczMjUgLTAuMDg5NywtMS4wOTM2MDcgMC4wMDcsLTAuMTc2Mzc3IDAuMDM3NCwtMC4zNTExNjMgMC4wNjI3LC0wLjUyNTg2NyAwLjAyODUsLTAuMTk2NzI0IDAuMDY1OSwtMC4zOTIwNjkgMC4wOTg4LC0wLjU4ODEwMyAwLjEzNDA5LC0wLjU4OTk4MiAwLjE1NjExLC0wLjg0NTk0IDAuNDQ2MzIsLTEuNDA2ODcxIDAuMjU3MzQsLTAuNDk3Mzg4IDAuNzk2NzcsLTEuMjIxODcgMS4xMjQ0LC0xLjY2MDEwOCAwLjIyMDUsLTAuMjk0OTQgMC40MzEyNSwtMC41OTgyNjUgMC42NzI1NiwtMC44NzY0MzggMC4yNjg2MiwtMC4zMDk2NiAwLjU2OTgzLC0wLjU4OTQ3NiAwLjg1NDc1LC0wLjg4NDIxMiAwLjEzODMyLC0wLjExMDgwMyAxLjkxNTMyLC0xLjUzMjk4OCAyLjA5MDI1LC0xLjY3Nzg4OCAwLjMwMTg3LC0wLjI1MDA0MSAwLjU5MjA4LC0wLjUxMzkzMSAwLjg5MzczLC0wLjc2NDIzMyAwLjU3MzA1LC0wLjQ3NTQ5OSAxLjE1MTcxLC0wLjg4MzY1MSAxLjY2OTEzLC0xLjQyMjg5OSAwLjI2NDY0LC0wLjI3NTgwMyAwLjQ5MjgzLC0wLjU4NDM5MSAwLjczOTI2LC0wLjg3NjU4NiAwLjEzOTU3LC0wLjU3MjEzMyAwLjMxNTQ5LC0wLjkxMjI1MSAwLjEzNzQxLC0xLjQ5Mjk1IC0wLjA0NjYsLTAuMTUxOTQ0IC0wLjE2MDkxLC0wLjI3Njg5MyAtMC4yNjc5NCwtMC4zOTQzNzcgLTAuNDcxMjIsLTAuNTE3MjEyIC0xLjA0MTYsLTAuNjUxMTU3IC0xLjY3MjA1LC0wLjg5MzAwMyAtMS44MjM4OCwtMC40NTI1MzEgLTMuNjQ0NTEsLTAuOTI1NDAyIC01LjQ0MTQsLTEuNDc1OTY3IC0wLjU5NDQ1LC0wLjIwMTQxOSAtMC45MDQ5NiwtMC4yNjAwNzEgLTEuNDE2NzIsLTAuNTg3MDQ3IC0wLjMzMzQxLC0wLjIxMzAyMiAtMC4zMTE3OSwtMC4yODU1NDEgLTAuNTY3ODEsLTAuNTE1NjM2IC0wLjA2MzcsLTAuMDU3MjkgLTAuMTM1NzksLTAuMTA0NjAxIC0wLjIwMzkyLC0wLjE1NjYwMSAtMC4wNjAxLC0wLjA0NTg1IC0wLjEyMDQ0LC0wLjA5MTMgLTAuMTgwNjcsLTAuMTM2OTQ4IC0wLjAxMDYsLTAuMDE3NDcgLTAuMDM2MSwtMC4wMzI0IC0wLjAzMTksLTAuMDUyNDIgMC4wMDQsLTAuMDE3OTcgMC4wMjUxLDAuMDI3MzIgMC4wMzM4LDAuMDQzNTEgMC4wMzA1LDAuMDU3MDcgMC4wNjg1LDAuMTEyMzcxIDAuMDgzMywwLjE3NTM4OCAwLjAxNjcsMC4wNzE0OCAwLjAyNzYsMC4zMDA3OTYgLTAuMDk1LDAuMjEyNTM0IC0wLjAzMzcsLTAuMDI0MjQgLTAuMDIwNywtMC4wODAzNCAtMC4wMzExLC0wLjEyMDUxNiAtMC4wMjQ1LC0wLjQwNTEwMSAtMC4wMzgyLC0wLjAwNzMgMC4wOTMsLTAuMzgxNTI3IDAuMDE2OSwtMC4wNDgyNCAwLjAwNSwtMC4xMDIxNzIgMC4wMTEyLC0wLjE1Mjk0NyAwLjAxNjIsLTAuMTM5MTAyIDAuMDQ4LC0wLjI2Nzg1OCAwLjEzNDU1LC0wLjM4MTE0MSAwLjEwNTc0LC0wLjA5NjUyIDAuMTQ2OTEsLTAuMTUwMDg3IDAuMjkzMDQsLTAuMjAzNjY0IDAuMDQxOSwtMC4wMTUzNCAwLjA4OTIsLTAuMDA2IDAuMTMyOTUsLTAuMDE0NjggMC4wNjEsLTAuMDEyMSAwLjExODQ3LC0wLjA1MjYgMC4xODA0NiwtMC4wNDc0OSAwLjA2MzMsMC4wMDUyIDAuMTExMDQsMC4wODE3MyAwLjE3NDMzLDAuMDc2NzQgMC4wODU2LC0wLjAwNjcgMC4xNTU2MiwtMC4wNzI2MSAwLjIzMzQzLC0wLjEwODkxIHoiPjwvcGF0aD48cGF0aCBzdHlsZT0iZmlsbDpub25lO2ZpbGwtb3BhY2l0eToxO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDozLjM0NzU4O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIiBkPSJtIDYyLjgzODgxMiw2MS41NTMzMzEgYyAtMC41NTQ3MywwLjU2MjQyIC0xLjgxNTczLDIuNjQxMTk1IC0wLjgyNTM2LDMuMzAxNDM4IDAuMDkwNSwwLjA2MDMyIDAuMjEwMTMsMC4wNTkgMC4zMDk1MSwwLjEwMzE2OCAxLjAxMTgzLDAuNDQ5NzA1IDIuMDIyODcsMC43NDk1MzggMy4wOTUwOSwxLjAzMTcgMC44MDc1OSwwLjIxMjUyMiAxLjY4NjcyLDAuNDQwMjc0IDIuNDc2MDgsMC43MjIxOSAwLjI0NjY1LDAuMDg4MDkgMC40NzM3MiwwLjIyNjY4NyAwLjcyMjE5LDAuMzA5NTA4IDAuNDQwMjQsMC4xNDY3NDkgMC45MTE0NCwwLjIyODQ5NCAxLjM0MTIxLDAuNDEyNjggMC40MTIwMywwLjE3NjU4MyAwLjE3NDcsMC4xOTU3OTYgMC41MTU4NSwwLjMwOTUxIDAuMDMyNiwwLjAxMDg4IDAuMDc4OSwtMC4wMjQzMiAwLjEwMzE3LDAgMC4wMjQzLDAuMDI0MzIgLTAuMDI0MywwLjA3ODg1IDAsMC4xMDMxNyAwLjAyNDMsMC4wMjQzMiAwLjA3ODgsLTAuMDI0MzIgMC4xMDMxNywwIDAuMjk5OCwwLjI5OTgwNSAtMC43MjIxMiwxLjMzMTc1IC0wLjgyNTM2LDEuNDQ0Mzc4IC0wLjg1ODAzLDAuOTM2MDMyIC0xLjcwMjI4LDEuODY0NzY1IC0yLjU3OTI1LDIuNzg1NTg4IC0xLjM2MDg3LDEuNDI4OTA4IC0yLjcwMDY3LDIuODYwODg2IC00LjEyNjgsNC4yMjk5NjYgLTAuNTcxMjQsMC41NDgzOTQgLTEuMTYxMjIsMS4xMjM5MDYgLTEuNzUzODgsMS42NTA3MTggLTAuMjkzMDcsMC4yNjA0OTkgLTAuNjMzNDQsMC40NjM5ODUgLTAuOTI4NTMsMC43MjIxODggLTAuMTgzMDEsMC4xNjAxMzEgLTAuMzIxMzEsMC4zNjk5NDYgLTAuNTE1ODUsMC41MTU4NDkgLTAuMTQ1OTIsMC4xMDk0NDMgLTAuNTE1ODUsMC4yNTk5NzQgLTAuNTE1ODUsMC40MTI2OCIgaWQ9InBhdGg5Ij48L3BhdGg+PHBhdGggc3R5bGU9ImZpbGw6bm9uZTtmaWxsLW9wYWNpdHk6MTtzdHJva2U6IzM5MzkzOTtzdHJva2Utd2lkdGg6NDtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MTtwYWludC1vcmRlcjpzdHJva2UgZmlsbCBtYXJrZXJzIiBkPSJtIDcyLjY0NjA3Niw3OC4yMTE3MDMgYyAtMS4zMjQzOTgsLTAuNjM3OSAtMi44NDM1NCwtMC44NjQxODggLTQuMjk2MzU2LC0wLjYzOTk3NiAtMS40NTI4MTcsMC4yMjQyMTIgLTIuODMzMDU3LDAuODk3OTU5IC0zLjkwMzUyMiwxLjkwNTQ1NiAtMS4wNzA0NjYsMS4wMDc0OTcgLTEuODI2NTUxLDIuMzQ0NDA5IC0yLjEzODMyMSwzLjc4MDk4MyAtMC4zMTE3NjksMS40MzY1NzUgLTAuMTc3ODgxLDIuOTY2NjMxIDAuMzc4NjU1LDQuMzI3MjI0IDAuODMxMDksMi4wMzE4MDkgMi41MTk0NSwzLjU3NzYzNCA0LjIzNzE1NSw0Ljk0NDU0NSAxLjcxNzcwNiwxLjM2NjkxMiAzLjU0NzExLDIuNjU3Njg2IDQuODQzNjA3LDQuNDI5MTQyIDEuNTQ0OTA1LDIuMTEwODY3IDIuMjE2ODE0LDQuODQxMTQzIDEuODI3OTczLDcuNDI3ODkzIC0wLjM4ODg0MiwyLjU4Njc1IC0xLjgzMzc0OCw0Ljk5ODgzIC0zLjkzMDk2OCw2LjU2MjIxIC0yLjA5NzIxOSwxLjU2MzM4IC00LjgyMTQ4NywyLjI1OTI0IC03LjQxMTU1NSwxLjg5MzEzIC0yLjU5MDA2OSwtMC4zNjYxMSAtNS4wMTQ3MzcsLTEuNzg5NzggLTYuNTk2NDc2LC0zLjg3MzE5IiBpZD0icGF0aDE3IiBpbmtzY2FwZTpwYXRoLWVmZmVjdD0iI3BhdGgtZWZmZWN0MTciIGlua3NjYXBlOm9yaWdpbmFsLWQ9Im0gNzIuNjQ2MDc2LDc4LjIxMTcwMyBjIC0zLjMxOTg0OSwyLjkyOTI3NiAtNi42Mzk2OTUsNi4xNTE0ODMgLTkuOTU5NTQ0LDkuMzczNjg3IC0zLjMxOTg0NiwzLjIyMjIwNCA2LjA1Mzg0Miw2LjI0OTEyNSA5LjA4MDc2Miw5LjM3MzY4NyAzLjAyNjkxOCwzLjEyNDU2MyAtMTAuNzQwNjgzLDguMDA2NjkzIC0xNi4xMTEwMjYsMTIuMDEwMDQzIiB0cmFuc2Zvcm09Im1hdHJpeCgwLjcyODQ1MjcxLDAsMCwwLjU4MTI4Mjk5LDguNzE0OTA3OCwyNy4xMTk0NDQpIj48L3BhdGg+PHBhdGggZD0ibSA4OC43NzcwNDYsNzkuMjQ5MzI0IGMgLTIuNTU5OSwwIC00LjgxMzcyNiwxLjI3OTk1IC00LjgxMzcyNiwzLjg2NzY3NSAwLDMuMDg4NTc1IDIuNjE1NTUxLDMuNTg5NDI1IDQuOTUyODUxLDQuMDM0NjI1IDIuMDAzNCwwLjM2MTcyNSAzLjUwNTk1LDAuODkwNCAzLjUwNTk1LDIuODEwMzI1IDAsMi4wNTkwNSAtMS41NTgyLDIuODEwMzI1IC0zLjUzMzc3NSwyLjgxMDMyNSAtMy4wMzI5MjUsMCAtMy43MDA3MjYsLTEuNjEzODUgLTQuMDYyNDUxLC0zLjM2NjgyNSBsIC0xLjMwNzc3NSwwLjI1MDQyNSBjIDAuNDQ1MiwzLjE5OTg3NSAyLjMzNzMwMSw0LjM0MDcgNS4zMTQ1NzYsNC4zNDA3IDMuNDIyNDc1LDAgNS4wMDg1LC0xLjcyNTE1IDUuMDA4NSwtNC4wOTAyNzUgMCwtMi45NzcyNzUgLTIuNDQ4NiwtMy41NjE2IC00LjcwMjQyNSwtNC4wMDY4IC0yLjExNDcsLTAuNDQ1MiAtMy43ODQyMDEsLTAuODYyNTc1IC0zLjc4NDIwMSwtMi44OTM4IDAsLTEuMjc5OTUgMC43MjM0NTEsLTIuNTg3NzI1IDMuMzM5MDAxLC0yLjU4NzcyNSAyLjUzMjA3NSwwIDMuMjI3NywxLjIyNDMgMy40NTAzLDMuMjI3NyBsIDEuMzA3Nzc1LC0wLjE2Njk1IGMgLTAuMjIyNiwtMi41MzIwNzUgLTEuMjUyMTI1LC00LjIyOTQgLTQuNjc0NiwtNC4yMjk0IHogbSAxNC41ODAyODQsMTMuNDk1MTI1IGMgLTMuMzExMTgsMCAtNC45ODA2NzksLTIuMDU5MDUgLTQuOTgwNjc5LC02LjIwNDk3NSAwLC00LjE0NTkyNSAyLjExNDY5OSwtNi4wMzgwMjUgNS4xMTk3OTksLTYuMDM4MDI1IDIuODkzOCwwIDQuNjQ2NzgsMS41MDI1NSA0LjY0Njc4LDUuOTU0NTUgMCw0LjUzNTQ3NSAtMS44NjQyOCw2LjI4ODQ1IC00Ljc4NTksNi4yODg0NSB6IG0gLTAuMTExMywxLjI1MjEyNSBjIDQuNTYzMywwIDYuMzQ0MSwtMy4wNjA3NSA2LjM0NDEsLTcuNzA3NTI1IDAsLTQuMjI5NCAtMS43ODA4LC03LjAzOTcyNSAtNS45ODIzOCwtNy4wMzk3MjUgLTQuMjI5Mzk5LDAgLTYuNTk0NTI0LDIuODEwMzI1IC02LjU5NDUyNCw3LjQwMTQ1IDAsNC4xMTgxIDEuNTMwMzc1LDcuMzQ1OCA2LjIzMjgwNCw3LjM0NTggeiBtIDEyLjA0ODIzLC0yMS4zNDE3NzYgaCAtMS4zNjM0MiB2IDIxLjAwNzg3NiBoIDEuMzYzNDIgeiBtIDEzLjQxMTY2LDE4LjE2OTcyNiBjIC0wLjk3Mzg4LDEuMTk2NDc1IC0yLjcyNjg1LDIuMDAzNCAtNC41MDc2NSwyLjAwMzQgLTIuMzM3MywwIC0yLjkyMTYzLC0xLjI3OTk1IC0yLjkyMTYzLC0yLjgxMDMyNSAwLC0yLjg2NTk3NSAyLjQyMDc4LC0zLjQ1MDMgNS4yNTg5MywtMy40NTAzIDAuODYyNTcsMCAxLjUzMDM3LDAgMi4xNzAzNSwwLjA4MzQ3IHogbSAxLjM2MzQyLC02Ljg0NDk1IGMgMCwtMy40NzgxMjUgLTEuMzM1NiwtNC43MzAyNSAtNC42NDY3NywtNC43MzAyNSAtMi44NjU5OCwwIC00LjU2MzMsMC45MTgyMjUgLTUuMDA4NSwzLjU2MTYgbCAxLjMwNzc3LDAuMjIyNiBjIDAuMzA2MDgsLTEuNzgwOCAxLjIyNDMsLTIuNjQzMzc1IDMuNTg5NDMsLTIuNjQzMzc1IDIuNjcxMiwwIDMuMzY2ODIsMS4wNTczNSAzLjM2NjgyLDMuODM5ODUgdiAxLjI1MjEyNSBjIC0wLjYzOTk3LC0wLjAyNzgyIC0xLjI1MjEyLC0wLjA1NTY1IC0xLjkxOTkyLC0wLjA1NTY1IC0zLjI1NTUzLDAgLTYuOTI4NDMsMC42OTU2MjUgLTYuOTI4NDMsNC43MzAyNSAwLDEuMzM1NiAwLjUyODY4LDMuODM5ODUgNC4xNzM3NSwzLjgzOTg1IDIuMDAzNCwwIDMuNzAwNzMsLTAuODA2OTI1IDQuNzg1OSwtMS44OTIxIC0wLjA4MzUsMC44NjI1NzUgMC4zODk1NSwxLjc4MDggMS42MTM4NSwxLjc4MDggMC41ODQzMywwIDAuOTQ2MDUsLTAuMDI3ODIgMS41MDI1NSwtMC4zMzM5IGwgLTAuMTExMywtMC44OTA0IGMgLTAuMzYxNzIsMC4xMTEzIC0wLjY2NzgsMC4xNjY5NSAtMC44NjI1NywwLjE2Njk1IC0wLjc1MTI4LDAgLTAuODYyNTgsLTAuMzg5NTUgLTAuODYyNTgsLTEuMTY4NjUgeiBtIDE2LjMwNTQzLDAuMTY2OTUgYyAwLC0zLjE5OTg3NSAtMS4yNTIxMiwtNC44OTcyIC00LjI1NzIyLC00Ljg5NzIgLTIuMDAzNCwwIC0zLjgzOTg1LDAuOTE4MjI1IC01LjUwOTM1LDIuMTE0NyBsIC0wLjA4MzUsLTEuODM2NDUgaCAtMS4xOTY0NyB2IDE0LjEzNTEgaCAxLjM2MzQyIHYgLTEwLjk2MzA1IGMgMC44NjI1OCwtMC44NjI1NzUgMy4xNzIwNSwtMi4xOTgxNzUgNS4xNzU0NSwtMi4xOTgxNzUgMi4zNjUxMywwIDMuMTQ0MjMsMS4zNjM0MjUgMy4xNDQyMywzLjcwMDcyNSB2IDkuNDYwNSBoIDEuMzYzNDIgeiBtIDcuMTUxLC05LjMyMTM3NiBjIDAsLTAuODA2OTI1IC0wLjQxNzM3LC0xLjE5NjQ3NSAtMS4yNzk5NSwtMS4xOTY0NzUgLTAuODYyNTcsMCAtMS4yNzk5NSwwLjM4OTU1IC0xLjI3OTk1LDEuMTk2NDc1IDAsMC43NzkxIDAuNDE3MzgsMS4xNjg2NSAxLjI3OTk1LDEuMTY4NjUgMC44NjI1OCwwIDEuMjc5OTUsLTAuMzg5NTUgMS4yNzk5NSwtMS4xNjg2NSB6IG0gLTAuNjY3OCw0LjcwMjQyNiBoIC0xLjM2MzQyIHYgMTQuMTM1MSBoIDEuMzYzNDIgeiBtIDkuODc3ODksMTQuNDY5IGMgMi40NDg2LDAgNC44OTcyLC0xLjE5NjQ3NSA1LjQyNTg3LC00LjIyOTQgbCAtMS4zOTEyNSwtMC4yNzgyNSBjIC0wLjQxNzM3LDIuMjI2IC0xLjg2NDI3LDMuMjI3NyAtNC4wNjI0NSwzLjIyNzcgLTIuMzY1MTIsMCAtNC44MTM3MiwtMS4yMjQzIC00LjgxMzcyLC02LjI2MDYyNSAwLC00LjY3NDYgMi42MTU1NSwtNi4wMTAyIDQuOTgwNjcsLTYuMDEwMiAyLjMwOTQ4LDAgMy40NTAzLDEuMTEzIDMuNzAwNzMsMy41NjE2IGwgMS40NzQ3MiwtMC4xNjY5NSBjIC0wLjEzOTEyLC0zLjAzMjkyNSAtMi4zMzczLC00LjU5MTEyNSAtNS4wMDg1LC00LjU5MTEyNSAtNC4xNDU5MiwwIC02LjU2NjcsMi4zOTI5NSAtNi41NjY3LDcuNDAxNDUgMCw0LjMxMjg3NSAxLjU4NjAzLDcuMzQ1OCA2LjI2MDYzLDcuMzQ1OCB6IG0gMTcuNjk2NzIsLTMuMTcyMDUgYyAtMC45NzM4OCwxLjE5NjQ3NSAtMi43MjY4NSwyLjAwMzQgLTQuNTA3NjUsMi4wMDM0IC0yLjMzNzMsMCAtMi45MjE2MywtMS4yNzk5NSAtMi45MjE2MywtMi44MTAzMjUgMCwtMi44NjU5NzUgMi40MjA3OCwtMy40NTAzIDUuMjU4OTMsLTMuNDUwMyAwLjg2MjU3LDAgMS41MzAzNywwIDIuMTcwMzUsMC4wODM0NyB6IG0gMS4zNjM0MiwtNi44NDQ5NSBjIDAsLTMuNDc4MTI1IC0xLjMzNTYsLTQuNzMwMjUgLTQuNjQ2NzcsLTQuNzMwMjUgLTIuODY1OTgsMCAtNC41NjMzLDAuOTE4MjI1IC01LjAwODUsMy41NjE2IGwgMS4zMDc3NywwLjIyMjYgYyAwLjMwNjA4LC0xLjc4MDggMS4yMjQzLC0yLjY0MzM3NSAzLjU4OTQzLC0yLjY0MzM3NSAyLjY3MTIsMCAzLjM2NjgyLDEuMDU3MzUgMy4zNjY4MiwzLjgzOTg1IHYgMS4yNTIxMjUgYyAtMC42Mzk5NywtMC4wMjc4MiAtMS4yNTIxMiwtMC4wNTU2NSAtMS45MTk5MiwtMC4wNTU2NSAtMy4yNTU1MywwIC02LjkyODQzLDAuNjk1NjI1IC02LjkyODQzLDQuNzMwMjUgMCwxLjMzNTYgMC41Mjg2OCwzLjgzOTg1IDQuMTczNzUsMy44Mzk4NSAyLjAwMzQsMCAzLjcwMDczLC0wLjgwNjkyNSA0Ljc4NTksLTEuODkyMSAtMC4wODM1LDAuODYyNTc1IDAuMzg5NTUsMS43ODA4IDEuNjEzODUsMS43ODA4IDAuNTg0MzMsMCAwLjk0NjA1LC0wLjAyNzgyIDEuNTAyNTUsLTAuMzMzOSBsIC0wLjExMTMsLTAuODkwNCBjIC0wLjM2MTcyLDAuMTExMyAtMC42Njc4LDAuMTY2OTUgLTAuODYyNTcsMC4xNjY5NSAtMC43NTEyOCwwIC0wLjg2MjU4LC0wLjM4OTU1IC0wLjg2MjU4LC0xLjE2ODY1IHoiIGlkPSJ0ZXh0MTgiIHN0eWxlPSJmb250LXdlaWdodDoxMDA7Zm9udC1zaXplOjI3LjgyNXB4O2ZvbnQtZmFtaWx5OidBZGVsbGUgU2Fucyc7LWlua3NjYXBlLWZvbnQtc3BlY2lmaWNhdGlvbjonQWRlbGxlIFNhbnMgVGhpbic7ZmlsbDojMzkzOTM5O3N0cm9rZTojMzkzOTM5O3N0cm9rZS13aWR0aDowLjU1ODQzNTtwYWludC1vcmRlcjpzdHJva2UgZmlsbCBtYXJrZXJzIiB0cmFuc2Zvcm09InNjYWxlKDEuMDQ5MDAyOCwwLjk1MzI4NjMpIiBhcmlhLWxhYmVsPSJzb2xhbmljYSI+PC9wYXRoPjwvZz48L3N2Zz4g
+      mediatype: image/svg+xml
